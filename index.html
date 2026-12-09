@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14283b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ski Tracker">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Ski Run Tracker</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1b29;--panel:#172b3e;--panel2:#203950;--text:#f4f7fb;--muted:#a9bdce;--accent:#8bd3f7;--line:#34516a;--danger:#ff9b9b}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#132b40,#0b1723 65%);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+header{padding:calc(18px + env(safe-area-inset-top)) 18px 16px;position:sticky;top:0;background:#102438ee;backdrop-filter:blur(12px);z-index:2;border-bottom:1px solid var(--line)}
+h1{font-size:24px;margin:0 0 4px}.sub{color:var(--muted);font-size:13px}
+main{max-width:700px;margin:auto;padding:16px 14px calc(32px + env(safe-area-inset-bottom))}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}.stat,.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.num{font-size:30px;font-weight:750;letter-spacing:-1px}.stat small,.muted{color:var(--muted)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button,select,input{font:inherit}button{border:0;border-radius:12px;padding:12px 14px;background:var(--panel2);color:var(--text);font-weight:650}
+button.primary{background:var(--accent);color:#102438}button.small{padding:8px 10px;font-size:13px}button.danger{color:var(--danger);background:#472b35}
+select,input{width:100%;background:#0d1c2a;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:12px;margin:5px 0 12px}
+label{font-size:13px;color:var(--muted)}.section-title{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 10px}
+h2{font-size:18px;margin:0}.trail{display:flex;align-items:center;gap:9px;padding:12px 0;border-top:1px solid var(--line)}
+.trail-info{flex:1;min-width:0}.trail-name{font-weight:700}.trail-meta{font-size:12px;color:var(--muted);margin-top:3px}
+.count{font-size:19px;font-weight:750;min-width:25px;text-align:center}.add,.subtract{width:42px;height:42px;font-size:23px;padding:0}.add{background:var(--accent);color:#102438}.subtract{background:var(--panel2);color:var(--text)}
+.empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:14px}
+dialog{width:min(92vw,440px);background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:18px;padding:20px}
+dialog::backdrop{background:#0009}.form-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.history-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+footer{font-size:12px;color:var(--muted);text-align:center;margin-top:24px}
+#notice{font-size:12px;color:var(--muted);margin-top:10px}.folder{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.folder-icon{font-size:25px}.folder-info{flex:1;min-width:0}.folder-name{font-weight:700}.folder-meta{font-size:12px;color:var(--muted);margin-top:3px}
+</style>
+</head>
+<body>
+<header><h1>⛷ Ski Run Tracker</h1><div class="sub">Your runs. Your resorts. Your season.</div></header>
+<main>
+ <section class="stats">
+  <div class="stat"><div class="num" id="totalRuns">0</div><small>All-time runs</small></div>
+  <div class="stat"><div class="num" id="totalMiles">0.0</div><small>All-time miles</small></div>
+ </section>
+ <div class="card">
+  <label for="resortSelect">CURRENT RESORT</label>
+  <select id="resortSelect"></select>
+  <div class="toolbar">
+   <button class="primary" id="addResort">＋ Add resort</button>
+   <button id="addTrail">＋ Add trail</button>
+   <button id="showHistory">Run history</button>
+  </div>
+ </div>
+ <div class="section-title"><h2 id="trailHeading">Today's trails</h2><span class="muted" id="daySummary"></span></div>
+ <div class="card" id="trailList"></div>
+ <div class="toolbar">
+  <button class="primary" id="saveDay">Save Day to Folder</button>
+  <button class="danger" id="clearDay">Clear Day</button>
+ </div>
+ <div class="section-title"><h2>My folders</h2><button class="small" id="addFolder">＋ New folder</button></div>
+ <div class="card" id="folderList"></div>
+ <div class="section-title"><h2>Recent runs</h2><button class="small" id="exportData">Export backup</button></div>
+ <div class="card" id="recentList"></div>
+ <div id="notice">Your current day and saved folders stay on this device. Export a backup regularly.</div>
+ <footer>Works offline after the app has been installed and opened once online.</footer>
+</main>
+<dialog id="formDialog"><form method="dialog" id="entryForm">
+ <h2 id="dialogTitle">Add</h2><div id="formFields"></div>
+ <div class="form-actions"><button value="cancel">Cancel</button><button class="primary" id="saveEntry" value="default">Save</button></div>
+</form></dialog>
+<dialog id="historyDialog"><h2>Run history</h2><div id="historyList" style="max-height:55vh;overflow:auto;margin:12px 0"></div><div class="form-actions"><button id="closeHistory">Close</button></div></dialog>
+<dialog id="folderDialog"><h2 id="folderTitle">Folder</h2><div id="folderContents" style="max-height:55vh;overflow:auto;margin:12px 0"></div><div class="form-actions"><button id="closeFolder">Close</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='ski-run-tracker-v1';
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function fresh(){return {resorts:[{id:uid(),name:'Anthony Lakes',trails:[{id:uid(),name:'Rock Garden',miles:0},{id:uid(),name:'Broadway',miles:0}]}],runs:[],current:null,folders:[],activeDate:dateKey()}}
+function dateKey(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function load(){try{let d=JSON.parse(localStorage.getItem(KEY));if(!d)return fresh();d.resorts=d.resorts||[];d.runs=d.runs||[];if(!Array.isArray(d.folders)){d.folders=[]}if(!d.folders.length&&d.runs.length){let groups={};d.runs.forEach(x=>{let dt=new Date(x.time||Date.now());let k=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');(groups[k]||(groups[k]=[])).push(x)});let days=Object.entries(groups).map(([date,runs])=>({id:uid(),date,savedAt:Date.now(),runs}));if(days.length)d.folders.push({id:uid(),name:'Previous runs',days});d.runs=[]}d.activeDate=d.activeDate||dateKey();return d}catch(e){return fresh()}}
+let data=load();
+function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function current(){return data.resorts.find(r=>r.id===data.current)||data.resorts[0]}
+function fmtDate(t){return new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+function prettyDay(s){let p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString([],{weekday:'long',month:'short',day:'numeric',year:'numeric'})}
+function allSavedRuns(){return data.folders.flatMap(f=>f.days.flatMap(d=>d.runs||[]))}
+function allRuns(){return data.runs.concat(allSavedRuns())}
+function totals(){let a=allRuns();$('totalRuns').textContent=a.length;$('totalMiles').textContent=a.reduce((s,x)=>s+(Number(x.miles)||0),0).toFixed(1)}
+function render(){
+ if(!data.resorts.length)data.resorts.push({id:uid(),name:'My Resort',trails:[]});
+ if(!data.current||!data.resorts.some(r=>r.id===data.current))data.current=data.resorts[0].id;
+ const sel=$('resortSelect');sel.innerHTML='';data.resorts.forEach(r=>{let o=document.createElement('option');o.value=r.id;o.textContent=r.name;sel.append(o)});sel.value=data.current;
+ const r=current();$('trailHeading').textContent="Today's trails · "+r.name;
+ $('daySummary').textContent=data.runs.length+' runs today';
+ $('trailList').innerHTML='';
+ if(!r.trails.length)$('trailList').innerHTML='<div class="empty">No trails yet. Tap “Add trail” to create your first counter.</div>';
+ r.trails.forEach(t=>{
+  const count=data.runs.filter(x=>x.trailId===t.id).length;
+  const row=document.createElement('div');row.className='trail';
+  const info=document.createElement('div');info.className='trail-info';
+  const nm=document.createElement('div');nm.className='trail-name';nm.textContent=t.name;
+  const meta=document.createElement('div');meta.className='trail-meta';meta.textContent=(Number(t.miles)||0).toFixed(2)+' miles per run';
+  info.append(nm,meta);
+  const minus=document.createElement('button');minus.className='subtract';minus.textContent='−';minus.setAttribute('aria-label','Remove '+t.name+' run');minus.disabled=count===0;minus.onclick=()=>removeRun(t);
+  const c=document.createElement('div');c.className='count';c.textContent=count;
+  const b=document.createElement('button');b.className='add';b.textContent='+';b.setAttribute('aria-label','Record '+t.name);b.onclick=()=>record(r,t);
+  const edit=document.createElement('button');edit.className='small';edit.textContent='Edit';edit.onclick=()=>editTrail(r,t);
+  row.append(info,minus,c,b,edit);$('trailList').append(row);
+ });
+ totals();renderRecent();renderFolders();
+}
+function record(r,t){data.runs.push({id:uid(),resortId:r.id,resort:r.name,trailId:t.id,trail:t.name,miles:Number(t.miles)||0,time:Date.now()});save()}
+function removeRun(t){let i=-1;for(let n=data.runs.length-1;n>=0;n--)if(data.runs[n].trailId===t.id){i=n;break}if(i>=0){data.runs.splice(i,1);save()}}
+function renderRecent(){let list=$('recentList');list.innerHTML='';let arr=data.runs.slice(-5).reverse();if(!arr.length){list.innerHTML='<div class="empty">No unsaved runs today. Your saved days are in My folders.</div>';return}arr.forEach(x=>{let d=document.createElement('div');d.className='history-item';let a=document.createElement('span');a.textContent=x.trail+' · '+x.resort;let b=document.createElement('span');b.className='muted';b.textContent=fmtDate(x.time);d.append(a,b);list.append(d)})}
+function dialog(title,fields,onSave){$('dialogTitle').textContent=title;$('formFields').innerHTML='';fields.forEach(f=>{let l=document.createElement('label');l.textContent=f.label;let i=document.createElement(f.tag||'input');i.id=f.id;if(f.tag==='select'){f.options.forEach(o=>{let op=document.createElement('option');op.value=o.value;op.textContent=o.label;i.append(op)})}else{i.type=f.type||'text';i.value=f.value??'';if(f.type==='number'){i.min='0';i.step='0.01'}i.required=true}$('formFields').append(l,i)});$('formDialog').showModal();$('entryForm').onsubmit=e=>{e.preventDefault();let vals={};fields.forEach(f=>vals[f.id]=$(f.id).value);onSave(vals);$('formDialog').close()}}
+$('addResort').onclick=()=>dialog('Add a resort',[{id:'name',label:'Resort name'}],v=>{let r={id:uid(),name:v.name.trim(),trails:[]};data.resorts.push(r);data.current=r.id;save()});
+$('addTrail').onclick=()=>{let r=current();dialog('Add a trail',[{id:'name',label:'Trail name'},{id:'miles',label:'Trail length in miles',type:'number',value:'0'}],v=>{r.trails.push({id:uid(),name:v.name.trim(),miles:Number(v.miles)});save()})};
+function editTrail(r,t){dialog('Edit trail',[{id:'name',label:'Trail name',value:t.name},{id:'miles',label:'Trail length in miles',type:'number',value:t.miles}],v=>{t.name=v.name.trim();t.miles=Number(v.miles);save()})}
+$('resortSelect').onchange=e=>{data.current=e.target.value;save()};
+$('addFolder').onclick=()=>dialog('Create a folder',[{id:'name',label:'Folder name'}],v=>{data.folders.push({id:uid(),name:v.name.trim(),days:[]});save()});
+$('saveDay').onclick=()=>{
+ if(!data.runs.length){alert('There are no runs to save yet. Record at least one run first.');return}
+ if(!data.folders.length){dialog('Create your first folder',[{id:'name',label:'Folder name'}],v=>{let f={id:uid(),name:v.name.trim(),days:[]};data.folders.push(f);saveDayTo(f)});return}
+ let opts=data.folders.map(f=>({value:f.id,label:f.name}));
+ dialog('Save this day to a folder',[{id:'folder',label:'Choose a folder',tag:'select',options:opts}],v=>{let f=data.folders.find(x=>x.id===v.folder);if(f)saveDayTo(f)});
+};
+function saveDayTo(f){let snap=JSON.parse(JSON.stringify(data.runs));f.days.push({id:uid(),date:data.activeDate||dateKey(),savedAt:Date.now(),runs:snap});data.runs=[];data.activeDate=dateKey();save();alert('Day saved to “'+f.name+'”! Your current counters are now clear for the next ski day.')}
+$('clearDay').onclick=()=>{if(!data.runs.length){alert('There are no current-day runs to clear.');return}if(confirm('Clear all unsaved runs for the current day? Saved days in your folders will not be deleted.')){data.runs=[];data.activeDate=dateKey();save()}};
+function renderFolders(){let el=$('folderList');el.innerHTML='';if(!data.folders.length){el.innerHTML='<div class="empty">No folders yet. Create one for a ski trip, resort, weekend, or anything you like.</div>';return}data.folders.forEach(f=>{let runs=f.days.reduce((s,d)=>s+d.runs.length,0),miles=f.days.reduce((s,d)=>s+d.runs.reduce((a,x)=>a+(Number(x.miles)||0),0),0);let row=document.createElement('div');row.className='folder';let ico=document.createElement('div');ico.className='folder-icon';ico.textContent='📁';let info=document.createElement('div');info.className='folder-info';let name=document.createElement('div');name.className='folder-name';name.textContent=f.name;let meta=document.createElement('div');meta.className='folder-meta';meta.textContent=f.days.length+' saved days · '+runs+' runs · '+miles.toFixed(1)+' miles';info.append(name,meta);let open=document.createElement('button');open.className='small';open.textContent='Open';open.onclick=()=>openFolder(f);row.append(ico,info,open);el.append(row)})}
+function openFolder(f){$('folderTitle').textContent='📁 '+f.name;let box=$('folderContents');box.innerHTML='';if(!f.days.length)box.innerHTML='<div class="empty">This folder is empty. Save a ski day here when you are ready.</div>';f.days.slice().reverse().forEach(day=>{let wrap=document.createElement('div');wrap.style.padding='12px 0';wrap.style.borderTop='1px solid var(--line)';let h=document.createElement('strong');h.textContent=prettyDay(day.date);let total=document.createElement('div');total.className='muted';total.style.fontSize='13px';let miles=day.runs.reduce((s,x)=>s+(Number(x.miles)||0),0);total.textContent=day.runs.length+' runs · '+miles.toFixed(1)+' miles';wrap.append(h,total);let lines=document.createElement('div');lines.className='muted';lines.style.fontSize='13px';let counts={};day.runs.forEach(x=>counts[x.trail+' · '+x.resort]=(counts[x.trail+' · '+x.resort]||0)+1);lines.textContent=Object.entries(counts).map(([k,v])=>k+' × '+v).join('  •  ');wrap.append(lines);let del=document.createElement('button');del.className='small danger';del.style.marginTop='8px';del.textContent='Delete saved day';del.onclick=()=>{if(confirm('Delete this saved day from this folder?')){f.days=f.days.filter(d=>d.id!==day.id);save();$('folderDialog').close()}};wrap.append(del);box.append(wrap)});$('folderDialog').showModal()}
+$('closeFolder').onclick=()=>$('folderDialog').close();
+$('showHistory').onclick=()=>{let list=$('historyList');list.innerHTML='';let arr=allRuns().slice().sort((a,b)=>b.time-a.time);if(!arr.length)list.textContent='No runs recorded yet.';arr.forEach(x=>{let d=document.createElement('div');d.className='history-item';let a=document.createElement('span');a.textContent=x.trail+' · '+x.resort+' · '+Number(x.miles).toFixed(2)+' mi';let b=document.createElement('span');b.className='muted';b.textContent=fmtDate(x.time);d.append(a,b);list.append(d)});$('historyDialog').showModal()};
+$('closeHistory').onclick=()=>$('historyDialog').close();
+$('exportData').onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ski-run-tracker-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+</body></html>
